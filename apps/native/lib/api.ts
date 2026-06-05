@@ -1,55 +1,89 @@
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:3000";
 import * as SecureStore from "expo-secure-store";
-export const TOKEN_KEY = "edu_ngo_auth_token";
-export const auth = {
-    getToken: () => SecureStore.getItemAsync(TOKEN_KEY),
-    setToken: (token: string) => SecureStore.setItemAsync(TOKEN_KEY, token),
-    removeToken: () => SecureStore.deleteItemAsync(TOKEN_KEY),
+
+// ─── Config ──────────────────────────────────────────────────────────────────
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
+const TOKEN_KEY = "edu_ngo_session_token";
+
+// ─── Token helpers ───────────────────────────────────────────────────────────
+export const tokenStore = {
+  get: () => SecureStore.getItemAsync(TOKEN_KEY),
+  set: (token: string) => SecureStore.setItemAsync(TOKEN_KEY, token),
+  remove: () => SecureStore.deleteItemAsync(TOKEN_KEY),
 };
-class ApiError extends Error {
-    constructor(message: string, public status: number, public code?: string) {
-        super(message);
-        this.name = "ApiError";
-    }
+
+// ─── Error class ─────────────────────────────────────────────────────────────
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
 }
-async function fetchWithErrorHandling(url: string, options: RequestInit = {}) {
-    const token = await auth.getToken();
-    try {
-        const response = await fetch(url, {
-            ...options,
-            headers: {
-                "Content-Type": "application/json",
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                ...options.headers,
-            },
-        });
-        if (response.status === 401 && token) {
-            await auth.removeToken();
-        }
-        if (!response.ok) {
-            const error = await response.json().catch(() => ({}));
-            throw new ApiError(error.message || "İstek başarısız oldu", response.status, error.code);
-        }
-        const text = await response.text();
-        return text ? JSON.parse(text) : {};
+
+// ─── Core fetch wrapper ──────────────────────────────────────────────────────
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const token = await tokenStore.get();
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+
+  try {
+    const res = await fetch(`${BASE_URL}${path}`, {
+      ...options,
+      headers: { ...headers, ...(options.headers as Record<string, string>) },
+    });
+
+    // Session expired or invalidated — clear local token
+    if (res.status === 401 && token) {
+      await tokenStore.remove();
     }
-    catch (error) {
-        if (error instanceof ApiError)
-            throw error;
-        throw new ApiError("Ağ hatası", 0, "NETWORK_ERROR");
+
+    const text = await res.text();
+    const body = text ? JSON.parse(text) : {};
+
+    if (!res.ok) {
+      throw new ApiError(
+        body.message ?? "İstek başarısız oldu",
+        res.status,
+        body.code,
+      );
     }
+
+    return body as T;
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw new ApiError("Ağ hatası — sunucuya ulaşılamıyor", 0, "NETWORK_ERROR");
+  }
 }
-export const apiClient = {
-    get: <T>(path: string, init?: RequestInit): Promise<T> => fetchWithErrorHandling(`${BASE_URL}${path}`, { ...init, method: "GET" }),
-    post: <T>(path: string, body?: unknown, init?: RequestInit): Promise<T> => fetchWithErrorHandling(`${BASE_URL}${path}`, {
-        ...init,
-        method: "POST",
-        body: body ? JSON.stringify(body) : undefined,
+
+// ─── Convenience methods ─────────────────────────────────────────────────────
+export const api = {
+  get: <T>(path: string) => request<T>(path),
+
+  post: <T>(path: string, body?: unknown) =>
+    request<T>(path, {
+      method: "POST",
+      body: body ? JSON.stringify(body) : undefined,
     }),
-    patch: <T>(path: string, body?: unknown, init?: RequestInit): Promise<T> => fetchWithErrorHandling(`${BASE_URL}${path}`, {
-        ...init,
-        method: "PATCH",
-        body: body ? JSON.stringify(body) : undefined,
+
+  patch: <T>(path: string, body?: unknown) =>
+    request<T>(path, {
+      method: "PATCH",
+      body: body ? JSON.stringify(body) : undefined,
     }),
-    delete: <T>(path: string, init?: RequestInit): Promise<T> => fetchWithErrorHandling(`${BASE_URL}${path}`, { ...init, method: "DELETE" }),
+
+  delete: <T>(path: string, body?: unknown) =>
+    request<T>(path, {
+      method: "DELETE",
+      body: body ? JSON.stringify(body) : undefined,
+    }),
 };

@@ -5,3 +5,5 @@ export * from "./event";
 export * from "./attendance";
 export * from "./announcement";
 export * from "./material";
+export * from "./city";
+export * from "./branch";

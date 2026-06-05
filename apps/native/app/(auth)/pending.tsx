@@ -1,74 +1,56 @@
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { View, Text } from "react-native";
+import { useEffect } from "react";
+import { useRouter } from "expo-router";
 import { useAuth } from "../../ctx/auth";
+import { colors, typography, spacing, shadows } from "../../constants/tokens";
+import { Button } from "../../components/button";
+import { Card } from "../../components/card";
+import { Icon } from "../../components/icon";
+import { Clock } from "lucide-react-native";
+
 export default function PendingScreen() {
-    const { logout } = useAuth();
-    return (<View style={styles.container}>
-      <View style={styles.card}>
-        <View style={styles.circle}>
-          <Text style={styles.emoji}>⏳</Text>
+  const { user, logout } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!user) router.replace("/(auth)/login");
+  }, [user]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: "center", padding: spacing.xxl }}>
+      <Card style={{ alignItems: "center", gap: spacing.lg, padding: spacing.xxxl }}>
+        <View
+          style={{
+            width: 80,
+            height: 80,
+            borderRadius: 40,
+            backgroundColor: colors.status.warningLight,
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <Icon icon={Clock} size={36} color={colors.status.warning} />
         </View>
-        <Text style={styles.title}>Onay Bekleniyor</Text>
-        <Text style={styles.desc}>
-          Hesabınız başarıyla oluşturuldu namun henüz bir yönetici tarafından onaylanmadı.
-          Onaylandıktan sonra tüm özelliklere erişebileceksiniz.
+
+        <Text style={{ ...typography.h2, color: colors.text.primary }}>
+          Onay Bekleniyor
         </Text>
-        
-        <Pressable style={styles.button} onPress={logout}>
-          <Text style={styles.buttonText}>Çıkış Yap</Text>
-        </Pressable>
-      </View>
-    </View>);
+
+        <Text
+          style={{
+            ...typography.bodyMedium,
+            color: colors.text.secondary,
+            textAlign: "center",
+            lineHeight: 23,
+          }}
+        >
+          Hesabınız başarıyla oluşturuldu ancak henüz bir yönetici tarafından
+          onaylanmadı. Onaylandıktan sonra uygulamaya tam erişim
+          sağlayabileceksiniz.
+        </Text>
+
+        <Button title="Çıkış Yap" onPress={logout} variant="ghost" />
+      </Card>
+    </View>
+  );
 }
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: "#F9FAFB",
-        justifyContent: "center",
-        padding: 24,
-    },
-    card: {
-        backgroundColor: "#FFFFFF",
-        padding: 32,
-        borderRadius: 24,
-        alignItems: "center",
-        boxShadow: "0 10px 15px rgba(0, 0, 0, 0.05)",
-    },
-    circle: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
-        backgroundColor: "#FEF3C7",
-        justifyContent: "center",
-        alignItems: "center",
-        marginBottom: 24,
-    },
-    emoji: {
-        fontSize: 40,
-    },
-    title: {
-        fontSize: 24,
-        fontWeight: "800",
-        color: "#111827",
-        marginBottom: 12,
-    },
-    desc: {
-        fontSize: 16,
-        color: "#4B5563",
-        textAlign: "center",
-        lineHeight: 24,
-        marginBottom: 32,
-    },
-    button: {
-        backgroundColor: "#F3F4F6",
-        paddingVertical: 14,
-        paddingHorizontal: 24,
-        borderRadius: 12,
-        width: "100%",
-        alignItems: "center",
-    },
-    buttonText: {
-        color: "#374151",
-        fontSize: 16,
-        fontWeight: "700",
-    },
-});

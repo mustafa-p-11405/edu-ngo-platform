@@ -1,69 +1,107 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import { auth, apiClient } from "../lib/api";
-import type { UserInfo, LoginInput, LoginResponse } from "shared";
-interface AuthContextType {
-    user: UserInfo | null;
-    isLoading: boolean;
-    login: (data: LoginInput) => Promise<void>;
-    logout: () => Promise<void>;
+import { create } from "zustand";
+import { api, tokenStore } from "../lib/api";
+import { queryClient } from "../lib/query-client";
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+interface UserInfo {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string | null;
+  role: "student" | "group_leader" | "admin";
+  status: "pending" | "active" | "suspended";
+  school: string | null;
+  gradeLevel: number | null;
+  branchId: number | null;
+  image: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
-const AuthContext = createContext<AuthContextType | null>(null);
-export function useAuth() {
-    const context = useContext(AuthContext);
-    if (!context) {
-        throw new Error("useAuth must be used within an AuthProvider");
+
+interface SessionInfo {
+  id: string;
+  token: string;
+  expiresAt: string;
+}
+
+interface LoginResponse {
+  user: UserInfo;
+  session: SessionInfo;
+}
+
+interface RegisterData {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber?: string;
+  school?: string;
+  gradeLevel?: number;
+  branchId: number;
+}
+
+// ─── Store ───────────────────────────────────────────────────────────────────
+interface AuthState {
+  user: UserInfo | null;
+  isLoading: boolean;
+  hydrate: () => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  register: (data: RegisterData) => Promise<void>;
+  logout: () => Promise<void>;
+  updateUser: (updated: Partial<UserInfo>) => void;
+}
+
+export const useAuth = create<AuthState>((set) => ({
+  user: null,
+  isLoading: true, // Will be set to false after hydration
+
+  hydrate: async () => {
+    try {
+      const token = await tokenStore.get();
+      if (!token) return;
+      const res = await api.get<{ data: UserInfo }>("/users/me");
+      set({ user: res.data });
+    } catch {
+      await tokenStore.remove();
+    } finally {
+      set({ isLoading: false });
     }
-    return context;
-}
-export function AuthProvider({ children }: {
-    children: React.ReactNode;
-}) {
-    const [user, setUser] = useState<UserInfo | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    useEffect(() => {
-        async function loadUser() {
-            try {
-                const token = await auth.getToken();
-                if (token) {
-                    const res = await apiClient.get<{
-                        data: UserInfo;
-                    }>("/users/me");
-                    setUser(res.data);
-                }
-            }
-            catch (e) {
-                console.error("Failed to load user session", e);
-                await auth.removeToken();
-                setUser(null);
-            }
-            finally {
-                setIsLoading(false);
-            }
-        }
-        loadUser();
-    }, []);
-    const login = async (data: LoginInput) => {
-        try {
-            const res = await apiClient.post<{
-                data: LoginResponse;
-            }>("/auth/login", data);
-            await auth.setToken(res.data.session.token);
-            setUser(res.data.user);
-        }
-        catch (e) {
-            throw e;
-        }
-    };
-    const logout = async () => {
-        try {
-            await apiClient.post("/auth/logout").catch(() => { });
-        }
-        finally {
-            await auth.removeToken();
-            setUser(null);
-        }
-    };
-    return (<AuthContext.Provider value={{ user, isLoading, login, logout }}>
-      {children}
-    </AuthContext.Provider>);
-}
+  },
+
+  login: async (email, password) => {
+    queryClient.clear();
+    const res = await api.post<{ data: LoginResponse }>("/auth/login", {
+      email,
+      password,
+    });
+    await tokenStore.set(res.data.session.token);
+    set({ user: res.data.user });
+  },
+
+  register: async (data) => {
+    queryClient.clear();
+    const res = await api.post<{ data: UserInfo }>("/auth/register", data);
+    // After registration, user is "pending" — we set them so the
+    // auth guard can redirect to the pending screen.
+    set({ user: res.data });
+  },
+
+  logout: async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // best-effort
+    } finally {
+      await tokenStore.remove();
+      queryClient.clear();
+      set({ user: null });
+    }
+  },
+
+  updateUser: (updated) => {
+    set((state) => ({
+      user: state.user ? { ...state.user, ...updated } : state.user,
+    }));
+  },
+}));

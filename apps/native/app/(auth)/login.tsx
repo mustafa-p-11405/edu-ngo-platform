@@ -1,123 +1,121 @@
-import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, KeyboardAvoidingView, ScrollView } from "react-native";
 import { useState } from "react";
+import { Link } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../ctx/auth";
+import { colors, typography, spacing, radii, shadows } from "../../constants/tokens";
+import { Button } from "../../components/button";
+import { FormInput } from "../../components/text-input";
+import { Card } from "../../components/card";
+
 export default function LoginScreen() {
-    const { login } = useAuth();
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
-    const handleLogin = async () => {
-        if (!email || !password) {
-            setError("Lütfen tüm alanları doldurun.");
-            return;
-        }
-        try {
-            setLoading(true);
-            setError("");
-            await login({ email, password });
-        }
-        catch (e: any) {
-            setError(e.message || "Giriş başarısız.");
-        }
-        finally {
-            setLoading(false);
-        }
-    };
-    return (<View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>EduNGO</Text>
-        <Text style={styles.subtitle}>Eğitim ve Etkinlik Platformu</Text>
-      </View>
+  const { login } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-      <View style={styles.form}>
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+  const handleLogin = async () => {
+    if (!email.trim() || !password) {
+      setError("Lütfen tüm alanları doldurun.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      await login(email.trim(), password);
+    } catch (e: any) {
+      setError(e.message ?? "Giriş başarısız oldu.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-        <View style={styles.inputGroup}>
-          <Text style={styles.label}>E-Posta</Text>
-          <TextInput style={styles.input} placeholder="ornek@edu-ngo.org" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address"/>
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: spacing.xxl }}
+          keyboardShouldPersistTaps="handled"
+        >
+        {/* Header */}
+        <View style={{ alignItems: "center", marginBottom: 40, gap: spacing.lg }}>
+          <View
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: 18,
+              backgroundColor: colors.primary,
+              justifyContent: "center",
+              alignItems: "center",
+              borderCurve: "continuous",
+            }}
+          >
+            <Text style={{ color: colors.text.inverse, fontSize: 28, fontFamily: "Inter_800ExtraBold" }}>
+              E
+            </Text>
+          </View>
+          <View style={{ alignItems: "center", gap: spacing.xs }}>
+            <Text style={{ ...typography.h1, color: colors.text.primary, fontSize: 32 }}>
+              EduNGO
+            </Text>
+            <Text style={{ ...typography.bodyMedium, color: colors.text.secondary }}>
+              Eğitim ve Etkinlik Platformu
+            </Text>
+          </View>
         </View>
 
-        <View style={styles.inputGroup}>
-          <Text style={styles.label}>Şifre</Text>
-          <TextInput style={styles.input} placeholder="******" value={password} onChangeText={setPassword} secureTextEntry/>
-        </View>
+        {/* Form */}
+        <Card style={{ gap: spacing.xl }}>
+          {error ? (
+            <View
+              style={{
+                backgroundColor: colors.status.errorLight,
+                padding: 14,
+                borderRadius: radii.md,
+                borderWidth: 1,
+                borderColor: colors.status.errorBorder,
+              }}
+            >
+              <Text
+                selectable
+                style={{ ...typography.bodyMedium, color: colors.status.error, textAlign: "center" }}
+              >
+                {error}
+              </Text>
+            </View>
+          ) : null}
 
-        <Pressable style={[styles.button, loading && styles.buttonDisabled]} onPress={handleLogin} disabled={loading}>
-          {loading ? (<ActivityIndicator color="#fff"/>) : (<Text style={styles.buttonText}>Giriş Yap</Text>)}
-        </Pressable>
-      </View>
-    </View>);
+          <FormInput
+            label="E-Posta"
+            placeholder="ornek@edu-ngo.org"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            autoComplete="email"
+          />
+
+          <FormInput
+            label="Şifre"
+            placeholder="••••••••"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="password"
+          />
+
+          <Button title="Giriş Yap" onPress={handleLogin} loading={loading} />
+
+          <Link href="/(auth)/register" asChild>
+            <Text style={{ ...typography.bodyMedium, color: colors.text.secondary, textAlign: "center" }}>
+              Hesabınız yok mu?{" "}
+              <Text style={{ color: colors.primary, fontFamily: "Inter_700Bold" }}>Kayıt Ol</Text>
+            </Text>
+          </Link>
+        </Card>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
 }
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: "#F9FAFB",
-        justifyContent: "center",
-        padding: 24,
-    },
-    header: {
-        alignItems: "center",
-        marginBottom: 48,
-    },
-    title: {
-        fontSize: 36,
-        fontWeight: "900",
-        color: "#111827",
-        letterSpacing: -1,
-    },
-    subtitle: {
-        fontSize: 16,
-        color: "#6B7280",
-        marginTop: 8,
-    },
-    form: {
-        backgroundColor: "#FFFFFF",
-        padding: 24,
-        borderRadius: 24,
-        boxShadow: "0 4px 6px rgba(0, 0, 0, 0.05), 0 10px 15px rgba(0, 0, 0, 0.02)",
-        gap: 20,
-    },
-    errorText: {
-        color: "#EF4444",
-        backgroundColor: "#FEF2F2",
-        padding: 12,
-        borderRadius: 8,
-        overflow: "hidden",
-        fontSize: 14,
-        fontWeight: "500",
-        textAlign: "center",
-    },
-    inputGroup: {
-        gap: 8,
-    },
-    label: {
-        fontSize: 14,
-        fontWeight: "600",
-        color: "#374151",
-        marginLeft: 4,
-    },
-    input: {
-        backgroundColor: "#F3F4F6",
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        borderRadius: 12,
-        fontSize: 16,
-        color: "#111827",
-    },
-    button: {
-        backgroundColor: "#2563EB",
-        paddingVertical: 16,
-        borderRadius: 12,
-        alignItems: "center",
-        marginTop: 8,
-    },
-    buttonDisabled: {
-        opacity: 0.7,
-    },
-    buttonText: {
-        color: "#FFFFFF",
-        fontSize: 16,
-        fontWeight: "700",
-    },
-});
